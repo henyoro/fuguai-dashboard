@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>不具合対策ボード｜VANTECH</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 品質会議でそのまま映せる状況ボード
+   IDEA 工場のアンドン(進捗灯)。各案件が5つの工程のどこで止まっているかを灯で示す
+   PICTURE 工程別の件数バー(受付→原因調査→対策→再発確認→完了)と、案件ごとの5連ランプ
+   COLOUR 白地、濃紺インク、工程は紺の濃淡、停滞は赤、完了は緑
+   TYPE Noto Sans JP 900 見出し + Noto Sans JP 本文
+   LAYOUT 上段に結論と数字、その下に工程バー全幅、案件表と詳細を左右(スマホは縦) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#171717);--panel:light-dark(#f8f7f5,#232323);--ink:light-dark(#171717,#f4f4f4);--sub:light-dark(#5b5b5b,#b5b5b5);--line:light-dark(#d7d9de,#343b3f);--s1:light-dark(#d7d9de,#4a4f52);--s2:light-dark(#a0cec6,#7fb5ac);--s3:light-dark(#5f8f88,#a0cec6);--s4:light-dark(#343b3f,#d7d9de);--done:light-dark(#2e8b57,#5cc88a);--warn:light-dark(#d1123f,#ff5c7c);--amber:#f5c400;--amberInk:light-dark(#7a6000,#f5c400);--violet:light-dark(#7a2db8,#c99bf0);--off:light-dark(#eeeeee,#2c2c2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.15;letter-spacing:-.01em;margin:0 0 8px;font-weight:600}
+.lead{margin:0;color:var(--sub);max-width:42em}
+.note{font-size:13px;color:var(--sub);margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px}
+.kpi{background:var(--panel);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--sub)}
+.kpi.alert b{color:var(--warn)}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:24px}
+.stage{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:8px;background:var(--panel);border:2px solid transparent;position:relative}
+.stage:focus-visible,.stage:hover{border-color:var(--ink)}
+.stage[aria-pressed=true]{border-color:var(--ink);background:color-mix(in srgb,var(--panel),var(--ink) 6%)}
+.stage .nm{font-weight:700;font-size:14px;white-space:nowrap}
+.stage .ct{font-size:clamp(26px,3.4vw,40px);font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.stage .who{font-size:12px;color:var(--sub)}
+.stage .bar{height:8px;border-radius:4px}
+.stage .stuck{font-size:12px;color:var(--warn);font-weight:700;min-height:1.2em}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0 12px}
+.tools input,.tools select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.tools input{flex:1 1 220px}
+.tools label{font-size:14px;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.btn{font:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--sub);text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+tbody tr.sel{background:color-mix(in srgb,var(--panel),var(--ink) 8%)}
+.id{font-size:12px;color:var(--sub);white-space:nowrap}
+.ttl{font-weight:700}
+.lamps{display:flex;gap:3px}
+.lamp{width:18px;height:10px;border-radius:2px;background:var(--off)}
+.st{font-size:12px;font-weight:700;white-space:nowrap}
+.days{font-variant-numeric:tabular-nums;white-space:nowrap}
+.days.late{color:var(--warn);font-weight:700}
+.tag{display:inline-block;font-size:12px;padding:0 6px;border-radius:4px;background:var(--panel);color:var(--sub);white-space:nowrap}
+.tag.red{background:color-mix(in srgb,var(--warn),transparent 85%);color:var(--warn);font-weight:700}
+.tag.wait{background:color-mix(in srgb,var(--amber),transparent 80%);color:var(--amberInk);font-weight:700}
+.kpi.amber b{color:var(--amberInk)}
+.waitbox{border-left:4px solid var(--amber);background:var(--bg);border-radius:6px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.waitbox b{color:var(--amberInk)}
+.tag.orphan{background:color-mix(in srgb,var(--violet),transparent 82%);color:var(--violet);font-weight:700}
+.kpi.violet b{color:var(--violet)}
+.orphanbox{border-left:4px solid var(--violet);background:var(--bg);border-radius:6px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.orphanbox b{color:var(--violet)}
+.ac{position:relative;margin-bottom:22px;display:flex;flex-direction:column;gap:6px}
+.ac input{font:inherit;font-size:18px;padding:12px 14px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.ac ul{position:absolute;left:0;right:0;top:100%;z-index:10;list-style:none;margin:4px 0 0;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:420px;overflow:auto}
+.ac li{padding:8px 10px;border-radius:6px;cursor:pointer;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.ac li[aria-selected=true],.ac li:hover{background:var(--panel)}
+.ac li .ttl{font-size:15px}
+.ac li .tip{font-size:13px;color:var(--sub)}
+.ac .grp{font-size:12px;color:var(--sub);padding:6px 10px 2px;cursor:default}
+.ac .grp:hover{background:none}
+.fa{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:14px}
+.moodrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:14px;font-weight:700}
+.moodrow select,#moodf{font:inherit;font-size:16px;font-weight:400;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.moodrow select.red{border-color:var(--warn);color:var(--warn);font-weight:700}
+.qa{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:14px}
+.qa summary{font-weight:700;font-size:14px;cursor:pointer}
+.qrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,12em);gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.qrow:first-of-type{margin-top:8px}
+.qrow select{font:inherit;font-size:16px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.qrow select.empty{color:var(--sub);border-style:dashed}
+@media(max-width:600px){.qrow{grid-template-columns:minmax(0,1fr)}}
+.fa ul{list-style:none;margin:0;padding:0}
+.fa li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0 3px 22px;position:relative}
+.fa li::before{position:absolute;left:0;top:3px;font-weight:700}
+.fa li.ok::before{content:"✓";color:var(--done)}
+.fa li.ng::before{content:"!";color:var(--warn)}
+.fa li.ng{font-weight:700}
+.fa .small{white-space:nowrap}
+.sim{margin-bottom:16px}
+.simh{font-weight:700;font-size:14px;margin-bottom:6px}
+.simc{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--done);border-radius:6px;padding:8px 10px;margin-bottom:6px;font-size:13px;width:100%;box-sizing:border-box}
+.simc:hover,.simc:focus-visible{border-color:var(--ink);border-left-color:var(--done)}
+.simc .ttl{font-size:14px}
+.simc .tip{color:var(--sub)}
+.route{margin-top:28px}
+.route h2{font-size:20px;margin:0 0 4px}
+.route table td{font-size:14px}
+.sev{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border-radius:4px;border:1px solid currentColor;white-space:nowrap}
+.sev.A{color:var(--warn)}.sev.B{color:var(--s3)}.sev.C{color:var(--sub)}
+aside{background:var(--panel);border-radius:10px;padding:18px;position:sticky;top:12px}
+aside h2{font-size:20px;line-height:1.35;margin:4px 0 10px}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:0 0 14px;font-size:14px}
+dt{color:var(--sub)}dd{margin:0}
+.tl{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);margin-left:6px}
+.tl li{position:relative;padding:0 0 12px 16px;font-size:14px}
+.tl li::before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--c,var(--off));border:2px solid var(--panel)}
+.tl .h{font-weight:700}
+.tl .d{font-size:12px;color:var(--sub)}
+.next{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.next b{color:var(--warn)}
+.recur{display:flex;gap:2px;align-items:flex-end;height:44px;margin:6px 0 2px}
+.recur i{flex:1;background:var(--s2);border-radius:2px 2px 0 0}
+.recur i.after{background:var(--done)}
+.small{font-size:12px;color:var(--sub)}
+.empty{padding:24px;text-align:center;color:var(--sub)}
+@media(max-width:900px){.top,.main{grid-template-columns:minmax(0,1fr)}aside{position:static}}
+@media(max-width:640px){.flow{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.stage{padding:8px 6px}.stage .nm{font-size:12px;white-space:normal}.stage .who{display:none}
+.stack thead{display:none}.stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 4px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.c-ttl{grid-column:1/-1}.stack td.c-sh,.stack td.c-car{display:none}}
+.vt-head{background:rgba(23,23,23,.96);color:#fff;height:60px;display:flex;align-items:center;gap:16px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));position:sticky;top:0;z-index:5}
+.vt-head img{height:29px;width:auto;display:block}
+.vt-head .sys{font-size:14px;color:rgba(255,255,255,.8);border-left:1px solid rgba(255,255,255,.3);padding-left:16px;white-space:nowrap}
+.vt-head .co{margin-left:auto;font-size:13px;color:rgba(255,255,255,.62);white-space:nowrap}
+.vt-foot{background:#171717;color:rgba(255,255,255,.62);font-size:13px;padding:24px max(5vw,16px)}
+.vt-foot b{color:#fff;font-weight:600}
+.stage[aria-pressed=true]{box-shadow:inset 0 -4px 0 #f5c400}
+aside{top:72px}
+@media(max-width:600px){.vt-head .co{display:none}}
+</style>
+
+</head><body>
+<header class="vt-head"><img src="data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjcwIiBoZWlnaHQ9IjI5LjM1NDkiIHZpZXdCb3g9IjAgMCA3MCAyOS4zNTQ5IiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOmMycGE9Imh0dHA6Ly9jMnBhLm9yZy9tYW5pZmVzdCI+CjxnIGlkPSJHcm91cCAzIj4KPHBhdGggaWQ9IlZlY3RvciIgZD0iTTMzLjU5NjIgMEMyNC41NjY1IDAgMTcuMjI5MyA0LjY1MjIyIDE3LjIyOTMgMTAuMzk2MkMxNy4yMjkzIDE2LjE0MDEgMjQuNTY4IDIwLjc3NTggMzMuNTk2MiAyMC43NzU4QzQyLjYyNDMgMjAuNzc1OCA0OS45NjMgMTYuMTI4MSA0OS45NjMgMTAuMzk2MkM0OS45NjMgNC42NjQyNCA0Mi42MjQzIDAgMzMuNTk2MiAwWk0zMy41OTYyIDE5LjU2ODVDMjUuNjE0NyAxOS41Njg1IDIwLjIwMjcgMTUuNDQ5MyAyMC4yMDI3IDEwLjM4NzJDMjAuMjAyNyA1LjMyNDk4IDI1LjYxNDcgMS4yMDczNiAzMy41OTYyIDEuMjA3MzZDNDEuNTc3NiAxLjIwNzM2IDQ2Ljk4OTcgNS4zMDk5NiA0Ni45ODk3IDEwLjM4NzJDNDYuOTg5NyAxNS40NjQ0IDQxLjU3NzYgMTkuNTY4NSAzMy41OTYyIDE5LjU2ODVaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBpZD0iVmVjdG9yXzIiIGQ9Ik00MC43ODAyIDUuMjU3NEM0MC40NDg0IDUuMjU0MzkgMzkuOTEzOCA1LjIzOTM3IDM2LjkxMzQgNS4yMzkzN0MzNi44MzgzIDUuMjM5MzcgMzYuNzg0MiA1LjI2OTQxIDM2Ljc1NTcgNS4zMjA0N0MzNi43MzAyIDUuMzY1NTIgMzYuNjYyNiA1LjU4Nzc3IDM2LjY1NTEgNS42NTk4NUMzNi42NTIxIDUuNjg2ODggMzYuNjU4MSA1LjY5NTg5IDM2LjY3NzYgNS42OTczOUMzNy42OTU4IDUuODA1NTEgMzguNDk2MiA1Ljk3MzcgMzguNjkxNCA2LjI4MDA0QzM4LjgzMSA2LjQ5OTI5IDM4LjkxODEgNi43ODE2MSAzNi40Njg5IDEwLjUwODhDMzQuMjU1NCAxMy44NzcxIDMzLjc2NzQgMTMuOTA1NiAzMy41OTc3IDEzLjkwNTZDMzMuNDI4IDEzLjkwNTYgMzIuOTM5OSAxMy44NzcxIDMwLjcyNjQgMTAuNTA4OEMyOC4yNzcyIDYuNzgxNjEgMjguMzYyOCA2LjQ5OTI5IDI4LjUwNCA2LjI4MDA0QzI4LjcwMDcgNS45NzM3IDI5LjQ5OTYgNS44MDU1MSAzMC41MTc3IDUuNjk3MzlDMzAuNTM3MiA1LjY5NTg5IDMwLjU0MzIgNS42ODY4OCAzMC41NDAyIDUuNjU5ODVDMzAuNTMyNyA1LjU4Nzc3IDMwLjQ2NTIgNS4zNjU1MiAzMC40Mzk2IDUuMzIwNDdDMzAuNDA5NiA1LjI2OTQxIDMwLjM1NyA1LjIzOTM3IDMwLjI4MTkgNS4yMzkzN0MyNy4yODE2IDUuMjM5MzcgMjYuNzQ1NSA1LjI1Mjg5IDI2LjQxNTEgNS4yNTc0QzI0LjQ1MzkgNS4yNzY5MiAyNC40MDEzIDUuMzA2OTUgMjUuMjk2NCA2LjcyNzU1QzI2Ljc0NTUgOS4wMzExMyAyOC44MDU4IDEyLjMzNzggMzEuNTAxMyAxNi43Nzk4QzMxLjcyODEgMTcuMTU1MiAzMS43MTYxIDE3LjE2MTMgMzIuMjQ3NyAxNy4xNjEzSDM0Ljk0OTJDMzUuNDgyMyAxNy4xNjEzIDM1LjQ2ODggMTcuMTUzNyAzNS42OTU1IDE2Ljc3OThDMzguMzg5NSAxMi4zMzYzIDQwLjQ0OTkgOS4wMjk2MyA0MS45MDA1IDYuNzI3NTVDNDIuNzk1NSA1LjMwNTQ1IDQyLjc0MjkgNS4yNzY5MiA0MC43ODE3IDUuMjU3NEg0MC43ODAyWiIgZmlsbD0id2hpdGUiLz4KPHBhdGggaWQ9IlZlY3Rvcl8zIiBkPSJNMzUuMDA0OCA3LjU0MTQ2QzM1LjIzMyA3LjA3ODk0IDM1LjQ2NzMgNi41MjQ4MiAzNS40ODgzIDYuMzE2MDlDMzUuNDg1MyA2LjI4NzU2IDM1LjQ4MDggNi4yNjIwMiAzNS40Njg4IDYuMjQ0QzM1LjQ2MjggNi4yMzE5OSAzNS40NTA4IDYuMjIxNDggMzUuNDM4NyA2LjIxMDk3QzM1LjIyMSA2LjA5Njg0IDM0LjI3MTkgNi4wMDIyMyAzMy43MTAzIDUuOTkwMjJDMzMuNjcxMyA1Ljk5MDIyIDMzLjYzMjIgNS45OTAyMiAzMy41OTQ3IDUuOTkwMjJDMzMuNTU3MSA1Ljk5MDIyIDMzLjUxOTYgNS45OTAyMiAzMy40ODIgNS45OTAyMkMzMi45MjA0IDYuMDAyMjMgMzEuOTY5OCA2LjA5Njg0IDMxLjc1MjEgNi4yMTA5N0MzMS43NDAxIDYuMjIxNDggMzEuNzI5NiA2LjIzMTk5IDMxLjcyMjEgNi4yNDRDMzEuNzExNiA2LjI2MzUzIDMxLjcwNTYgNi4yODkwNiAzMS43MDI1IDYuMzE3NTlDMzEuNzIzNiA2LjUyNjMyIDMxLjk1NjMgNy4wNzg5NCAzMi4xODQ2IDcuNTQxNDZDMzIuMjcwMiA3LjY5OTE0IDMyLjM1ODggNy44NTUzMSAzMi40NDI5IDguMDAwOThDMzIuNDk1NCA4LjA5MjU4IDMyLjU1MjUgOC4xOTAxOSAzMi42MTExIDguMjg2M0MzMi45NDc0IDguODA3MzggMzMuNDU4IDkuNDkyMTUgMzMuNTkxNyA5LjQ5ODE2QzMzLjU5MTcgOS40OTgxNiAzMy41OTMyIDkuNDk4MTYgMzMuNTk0NyA5LjQ5ODE2QzMzLjU5NDcgOS40OTgxNiAzMy41OTYyIDkuNDk4MTYgMzMuNTk3NyA5LjQ5ODE2QzMzLjczMjggOS40OTA2NSAzNC4yNDE5IDguODA4ODggMzQuNTc4MyA4LjI4NzhDMzQuNjM2OCA4LjE4ODY5IDM0LjY5MzkgOC4wOTEwOCAzNC43NDggNy45OTc5N0MzNC44MzA2IDcuODUzODEgMzQuOTE5MiA3LjY5OTE0IDM1LjAwMzMgNy41NDI5NkwzNS4wMDQ4IDcuNTQxNDZaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBpZD0iVmVjdG9yXzQiIGQ9Ik0yMS4wMjcxIDI5LjA5NjZDMjEuMjcwMyAyOS4wOTY2IDIxLjI3MDMgMjkuMDk2NiAyMS4yNzAzIDI4Ljg2MDlWMjUuNjExMkwyNS41NzEyIDI5LjA0NzFDMjUuNjE0NyAyOS4wODAxIDI1LjY2MjggMjkuMDk4MiAyNS43MTk4IDI5LjA5ODJIMjcuMTMyOUMyNy4yOTAxIDI5LjA5ODIgMjcuMzY4NyAyOS4wMTk2IDI3LjM2ODcgMjguODYyNFYyNC4yMjY3QzI3LjM2ODcgMjQuMDY2NSAyNy4yOTAxIDIzLjk4NjQgMjcuMTMyOSAyMy45ODY0SDI1LjkzMzFDMjUuNjk3MyAyMy45ODY0IDI1LjY5NzMgMjQuMDA1OSAyNS42OTczIDI0LjIyNjdWMjcuNDY0M0wyMS40NjEgMjQuMDM3NUMyMS40MTc1IDI0LjAwMjkgMjEuMzY0OSAyMy45ODQ5IDIxLjMxMjQgMjMuOTg0OUgxOS44MzQ3QzE5LjY3MjUgMjMuOTg0OSAxOS41OTE1IDI0LjA2NSAxOS41OTE1IDI0LjIyNTJWMjguODYwOUMxOS41OTE1IDI5LjAxODEgMTkuNjcyNSAyOS4wOTY2IDE5LjgzNDcgMjkuMDk2NkgyMS4wMjg2SDIxLjAyNzFaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBpZD0iVmVjdG9yXzUiIGQ9Ik00Ni45NTgyIDI4Ljg1OTRWMjguMzAzOEM0Ni45NTgyIDI4LjA2OCA0Ni45NTgyIDI4LjA2NSA0Ni43MjI0IDI4LjA2NUg0MS4zNjI5VjI2Ljk3MThINDYuMjA1OEM0Ni40NDAxIDI2Ljk3MTggNDYuNDQ5MSAyNi45NzE4IDQ2LjQ0OTEgMjYuNzMzVjI2LjE5NTRDNDYuNDQ5MSAyNS45Njg2IDQ2LjQzNDEgMjUuOTU2NiA0Ni4yMDU4IDI1Ljk1NjZINDEuMzYyOVYyNS4wMjU2SDQ2LjYyNDhDNDYuODU5MSAyNS4wMjU2IDQ2Ljg2NTEgMjUuMDI1NiA0Ni44NjUxIDI0Ljc4OThWMjQuMjIzN0M0Ni44NjUxIDI0LjA2MzUgNDYuNzg1IDIzLjk4MzQgNDYuNjI0OCAyMy45ODM0SDM5Ljg5ODdDMzkuNzM5NiAyMy45ODM0IDM5LjY2IDI0LjA2MzUgMzkuNjYgMjQuMjIzN1YyOC44NTk0QzM5LjY2IDI5LjAxNjYgMzkuNzM5NiAyOS4wOTUyIDM5Ljg5ODcgMjkuMDk1Mkg0Ni43MjM5QzQ2Ljg4MTEgMjkuMDk1MiA0Ni45NTk3IDI5LjAxNjYgNDYuOTU5NyAyOC44NTk0SDQ2Ljk1ODJaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBpZD0iVmVjdG9yXzYiIGQ9Ik02MC44NzQzIDIzLjk4MzRINTkuNjA5OUM1OS40NTI3IDIzLjk4MzQgNTkuMzc0MSAyNC4wNjM1IDU5LjM3NDEgMjQuMjIzN1YyOC44NTk0QzU5LjM3NDEgMjkuMDE2NiA1OS40NTI3IDI5LjA5NTIgNTkuNjA5OSAyOS4wOTUySDYwLjg3NDNDNjEuMDM0NSAyOS4wOTUyIDYxLjExNDYgMjkuMDE2NiA2MS4xMTQ2IDI4Ljg1OTRWMjYuOTI4Mkg2NS40MDY0VjI4Ljg1OTRDNjUuNDA2NCAyOS4wOTUyIDY1LjQwMTkgMjkuMDk1MiA2NS42MzYxIDI5LjA5NTJINjYuOTA5NkM2Ny4wNjk3IDI5LjA5NTIgNjcuMTQ5OCAyOS4wMTY2IDY3LjE0OTggMjguODU5NFYyNC4yMjM3QzY3LjE0OTggMjQuMDYzNSA2Ny4wNjk3IDIzLjk4MzQgNjYuOTA5NiAyMy45ODM0SDY1LjYzNjFDNjUuNDA5NCAyMy45ODM0IDY1LjQwNjQgMjMuOTgzNCA2NS40MDY0IDI0LjIyMzdWMjUuODk2Nkg2MS4xMTQ2VjI0LjIyMzdDNjEuMTE0NiAyMy45ODM0IDYxLjEwODYgMjMuOTgzNCA2MC44NzQzIDIzLjk4MzRaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBpZD0iVmVjdG9yXzciIGQ9Ik0zMi43MDI3IDI4Ljg1OTRDMzIuNzAyNyAyOS4wOTUyIDMyLjcwNTcgMjkuMDk1MiAzMi45NDI5IDI5LjA5NTJIMzQuMjEzNEMzNC40NTA2IDI5LjA5NTIgMzQuNDUyMSAyOS4wOTUyIDM0LjQ1MjEgMjguODU5NFYyNS4wMDkxSDM3LjMzMzlDMzcuNTcyNiAyNS4wMDkxIDM3LjU3MjYgMjUuMDAzMSAzNy41NzI2IDI0Ljc3NDhWMjQuMjIzN0MzNy41NzI2IDI0LjA2MzUgMzcuNDkzIDIzLjk4MzQgMzcuMzMzOSAyMy45ODM0SDI5LjgxNzlDMjkuNjU4OCAyMy45ODM0IDI5LjU3OTIgMjQuMDYzNSAyOS41NzkyIDI0LjIyMzdWMjQuNzc0OEMyOS41NzkyIDI1LjAwNDYgMjkuNTc5MiAyNS4wMDkxIDI5LjgxNzkgMjUuMDA5MUgzMi43MDI3VjI4Ljg1OTRaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBpZD0iVmVjdG9yXzgiIGQ9Ik04Ljg2NjQyIDIzLjk4MzRINy4xMzQ5OEM3LjA0OTM4IDIzLjk4MzQgNi45ODAzIDI0LjAyMjUgNi45MzM3NSAyNC4wODg1TDQuNTA3MDMgMjcuMjY2MUM0LjQ4NzUxIDI3LjI5MTYgNC40NDk5NiAyNy4yOTE2IDQuNDMwNDQgMjcuMjY2MUwyLjAwMzcyIDI0LjA4ODVDMS45NTcxNyAyNC4wMjI1IDEuODg4MDkgMjMuOTgzNCAxLjgwMjQ5IDIzLjk4MzRIMC4wNzEwNTEzQy0wLjA1NTA5MDMgMjMuOTgzNCAtMC4wMTkwNSAyNC4wMjg1IDAuMjI1NzI1IDI0LjM2MzNDMC40NzA0OTkgMjQuNjk5NyAzLjU3Mjk4IDI4Ljk2IDMuNjE4MDMgMjkuMDIwMUMzLjY2MzA4IDI5LjA4MDEgMy42ODg2MSAyOS4wOTUyIDMuNzQxMTcgMjkuMDk1Mkg1LjE5MzNDNS4yNDU4NiAyOS4wOTUyIDUuMjcxMzggMjkuMDgxNiA1LjMxNjQ0IDI5LjAyMDFDNS4zNjE0OSAyOC45NiA4LjQ2NTQ3IDI0LjY5ODIgOC43MDg3NCAyNC4zNjMzQzguOTUzNTIgMjQuMDI3IDguOTg5NTYgMjMuOTgzNCA4Ljg2MzQyIDIzLjk4MzRIOC44NjY0MloiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGlkPSJWZWN0b3JfOSIgZD0iTTE3Ljc2MDkgMjkuMDk2NkgxNi4wMjk1QzE1Ljk0MzkgMjkuMDk2NiAxNS44NzQ4IDI5LjA1NzYgMTUuODI4MiAyOC45OTE1TDEzLjQwMTUgMjUuODE0QzEzLjM4MiAyNS43ODg0IDEzLjM0NDQgMjUuNzg4NCAxMy4zMjQ5IDI1LjgxNEwxMC44OTgyIDI4Ljk5MTVDMTAuODUxNiAyOS4wNTc2IDEwLjc4MjYgMjkuMDk2NiAxMC42OTcgMjkuMDk2Nkg4Ljk2NTUzQzguODM5MzkgMjkuMDk2NiA4Ljg3NTQzIDI5LjA1MTYgOS4xMjAyIDI4LjcxNjdDOS4zNjQ5OCAyOC4zODAzIDEyLjQ2NzUgMjQuMTIwMSAxMi41MTI1IDI0LjA2QzEyLjU1NzYgMjMuOTk5OSAxMi41ODMxIDIzLjk4NDkgMTIuNjM1NiAyMy45ODQ5SDE0LjA4NzhDMTQuMTQwMyAyMy45ODQ5IDE0LjE2NTkgMjMuOTk4NCAxNC4yMTA5IDI0LjA2QzE0LjI1NiAyNC4xMjAxIDE3LjM1OTkgMjguMzgxOCAxNy42MDMyIDI4LjcxNjdDMTcuODQ4IDI5LjA1MzEgMTcuODg0IDI5LjA5NjYgMTcuNzU3OSAyOS4wOTY2SDE3Ljc2MDlaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBpZD0iVmVjdG9yXzEwIiBkPSJNNTcuMDY3NSAyNy4zNTYySDU1Ljg0MDZDNTUuNjkzNSAyNy4zNTYyIDU1LjY4NiAyNy4zNjY3IDU1LjYyNDQgMjcuNTAwM0M1NS41MTE4IDI3Ljc0MjEgNTUuMjgwNSAyNy45NDAzIDU0LjkyOTEgMjguMDg5QzU0LjU1NjcgMjguMjUxMiA1NC4wMTAxIDI4LjMzMjMgNTMuMzE0OCAyOC4zMzIzQzUyLjQ2MTggMjguMzMyMyA1MS43Njk2IDI4LjE4MjEgNTEuMjU0NSAyNy44ODMzQzUwLjc4IDI3LjYwNTUgNTAuNTQ1NyAyNy4xODk1IDUwLjU0NTcgMjYuNjA2OEM1MC41NDU3IDI2LjAyNDIgNTAuNzggMjUuNjA4MiA1MS4yNTQ1IDI1LjMzMDRDNTEuNzY4MSAyNS4wMzMxIDUyLjQ2MTggMjQuODgxNCA1My4zMTQ4IDI0Ljg4MTRDNTQuMDEwMSAyNC44ODE0IDU0LjU1NjcgMjQuOTYyNSA1NC45MjkxIDI1LjEyNDdDNTUuMjgwNSAyNS4yNzMzIDU1LjUxMTggMjUuNDcxNiA1NS42MjQ0IDI1LjcxMzNDNTUuNjg2IDI1Ljg0NyA1NS42OTM1IDI1Ljg1NzUgNTUuODQwNiAyNS44NTc1SDU3LjA2NzVDNTcuMzU1OCAyNS44NTc1IDU3LjM4NzQgMjUuODQ1NSA1Ny4yODUyIDI1LjUxNjZDNTcuMTQ4NiAyNS4wNzUxIDU2Ljc5MTIgMjQuNjc4NyA1Ni4xMDE5IDI0LjM0NjhDNTUuNDI2MiAyNC4wMjA5IDU0LjQ4MzEgMjMuODU4OCA1My4yOTM4IDIzLjg1ODhDNTEuODk0MiAyMy44NTg4IDUwLjc3ODUgMjQuMTEyNSA0OS45Njc1IDI0LjYwNjZDNDkuMTgyMiAyNS4wODcxIDQ4Ljc4NTcgMjUuNzQwNCA0OC43ODU3IDI2LjYwNjhDNDguNzg1NyAyNy40NzMzIDQ5LjE4MjIgMjguMTI2NSA0OS45Njc1IDI4LjYwNzFDNTAuNzc4NSAyOS4xMDExIDUxLjg5NDIgMjkuMzU0OSA1My4yOTM4IDI5LjM1NDlDNTQuNDgzMSAyOS4zNTQ5IDU1LjQyNjIgMjkuMTkyNyA1Ni4xMDE5IDI4Ljg2NjlDNTYuNzkxMiAyOC41MzUgNTcuMTQ4NiAyOC4xMzg2IDU3LjI4NTIgMjcuNjk3MUM1Ny4zODc0IDI3LjM2ODIgNTcuMzU1OCAyNy4zNTYyIDU3LjA2NzUgMjcuMzU2MloiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGlkPSJWZWN0b3JfMTEiIGQ9Ik03MCAyNC45MjVDNzAgMjUuNDY4NiA2OS42MDUxIDI1Ljg2MzUgNjkuMDYxNSAyNS44NjM1QzY4LjUxNzkgMjUuODYzNSA2OC4xMjI5IDI1LjQ2ODYgNjguMTIyOSAyNC45MjVDNjguMTIyOSAyNC4zODE0IDY4LjUxNzkgMjMuOTgzNCA2OS4wNjE1IDIzLjk4MzRDNjkuNjA1MSAyMy45ODM0IDcwIDI0LjM3ODQgNzAgMjQuOTI1Wk02OS44Mjg4IDI0LjkyNUM2OS44Mjg4IDI0LjQ3MyA2OS41MTA1IDI0LjE1NDYgNjkuMDYxNSAyNC4xNTQ2QzY4LjYxMjUgMjQuMTU0NiA2OC4yOTQxIDI0LjQ3MyA2OC4yOTQxIDI0LjkyNUM2OC4yOTQxIDI1LjM3NyA2OC42MTEgMjUuNjkyMyA2OS4wNjE1IDI1LjY5MjNDNjkuNTEyIDI1LjY5MjMgNjkuODI4OCAyNS4zNzQgNjkuODI4OCAyNC45MjVaTTY5LjA4NCAyNC40MTE0QzY5LjMxMzcgMjQuNDExNCA2OS40Nzg5IDI0LjUxMDUgNjkuNDc4OSAyNC43MTc3QzY5LjQ3ODkgMjQuODY3OSA2OS40MDk5IDI0Ljk1NSA2OS4zMDAyIDI0Ljk5ODZMNjkuNTIyNSAyNS40MDdINjkuMjMxMkw2OS4wNzggMjUuMDc1MUg2OC45NDU4VjI1LjQwN0g2OC42OTA2VjI0LjQwOTlINjkuMDg1NUw2OS4wODQgMjQuNDExNFpNNjkuMDI4NCAyNC44OTk0QzY5LjE0MTEgMjQuODk5NCA2OS4yMDcxIDI0Ljg1NTkgNjkuMjA3MSAyNC43NDE4QzY5LjIwNzEgMjQuNjM2NyA2OS4xNDExIDI0LjU4NDEgNjkuMDI4NCAyNC41ODQxSDY4Ljk0NDNWMjQuODk3OUg2OS4wMjg0VjI0Ljg5OTRaIiBmaWxsPSJ3aGl0ZSIvPgo8L2c+CjxtZXRhZGF0YT48YzJwYTptYW5pZmVzdD5BQUFXZ21wMWJXSUFBQUFlYW5WdFpHTXljR0VBRVFBUWdBQUFxZ0E0bTNFRFl6SndZUUFBQUJaY2FuVnRZZ0FBQUVkcWRXMWtZekp0WVFBUkFCQ0FBQUNxQURpYmNRTjFjbTQ2WXpKd1lUcGpOVFZsWVRoaU15MWpNR1ptTFRRMk9XUXRZVFZpTnkwMVpqTTFZemc0TkRnM1lqSUFBQUFEbDJwMWJXSUFBQUFwYW5WdFpHTXlZWE1BRVFBUWdBQUFxZ0E0bTNFRFl6SndZUzVoYzNObGNuUnBiMjV6QUFBQUFMeHFkVzFpQUFBQVJHcDFiV1JqWW05eUFCRUFFSUFBQUtvQU9KdHhFMk15Y0dFdWFXNW5jbVZrYVdWdWRDNTJNd0FBQUFBWVl6SnphSGxHclUxRFVJR3IvM29tVndyQi9Rd0FBQUJ3WTJKdmNxTnBaR002Wm05eWJXRjBiV2x0WVdkbEwzTjJaeXQ0Yld4cWFXNXpkR0Z1WTJWSlJIZ3NlRzF3T21scFpEcG1OR0UxTlRaaVppMDFOalUzTFRSaVltWXRZVEl4T1MxaE5XUTBNREZoWXpFd05XRnNjbVZzWVhScGIyNXphR2x3YUhCaGNtVnVkRTltQUFBQjRtcDFiV0lBQUFCQmFuVnRaR05pYjNJQUVRQVFnQUFBcWdBNG0zRVRZekp3WVM1aFkzUnBiMjV6TG5ZeUFBQUFBQmhqTW5Ob2x0WWRneEJRd01jT3JVOG9RNVg0eHdBQUFabGpZbTl5b21kaFkzUnBiMjV6Z3FKbVlXTjBhVzl1YTJNeWNHRXViM0JsYm1Wa2FuQmhjbUZ0WlhSbGNuT2hhMmx1WjNKbFpHbGxiblJ6Z2FKamRYSnNlQzF6Wld4bUkycDFiV0ptUFdNeWNHRXVZWE56WlhKMGFXOXVjeTlqTW5CaExtbHVaM0psWkdsbGJuUXVkak5rYUdGemFGZ2dHcllzWGdkUGNUbHh1UkMyNEd6NW90MVdoVDVoSE1FWHhvS1hLb3BqN3Bta1ptRmpkR2x2Ym5nZFkyOXRMbUZ1ZEdoeWIzQnBZeTVqYkdGMVpHVXVjSEp2ZG1sa1pXUnFjR0Z5WVcxbGRHVnljNkY0SDJOdmJTNWhiblJvY205d2FXTXViM0pwWjJsdUxXTnZibVpwWkdWdVkyVm5kVzVyYm05M2JtdGtaWE5qY21sd2RHbHZibmhtUTJ4aGRXUmxJSEJ5YjNacFpHVmtJSFJvYVhNZ1ptbHNaU0JoZENCMGFHVWdjbVZ4ZFdWemRDQnZaaUJoSUhWelpYSWdZVzVrSUcxaGVTQm9ZWFpsSUdOeVpXRjBaV1FnYjNJZ2JXOWthV1pwWldRZ2RHaGxJR1pwYkdVZ1kyOXVkR1Z1ZEhNdWJYTnZablIzWVhKbFFXZGxiblNoWkc1aGJXVm1RMnhoZFdSbGNtRnNiRUZqZEdsdmJuTkpibU5zZFdSbFpQVUFBQURJYW5WdFlnQUFBRUJxZFcxa1kySnZjZ0FSQUJDQUFBQ3FBRGliY1JOak1uQmhMbWhoYzJndVpHRjBZUUFBQUFBWVl6SnphQzVQbG8wU2habzZqZmdzSHhYbjlqb0FBQUNBWTJKdmNxVmpZV3huWm5Ob1lUSTFObU53WVdSTUFBQUFBQUFBQUFBQUFBQUFaR2hoYzJoWUlKR0R5ZVUvSlJ6OW9Pc0RVTU94djlSaFVXdldQUTNDNUVZdVArZTN5Q0NjWkc1aGJXVnVhblZ0WW1ZZ2JXRnVhV1psYzNScVpYaGpiSFZ6YVc5dWM0R2laWE4wWVhKMEdSMkVabXhsYm1kMGFCa2VCQUFBQWo1cWRXMWlBQUFBSjJwMWJXUmpNbU5zQUJFQUVJQUFBS29BT0p0eEEyTXljR0V1WTJ4aGFXMHVkaklBQUFBQ0QyTmliM0tsWTJGc1oyWnphR0V5TlRacGMybG5ibUYwZFhKbGVFMXpaV3htSTJwMWJXSm1QUzlqTW5CaEwzVnlianBqTW5CaE9tTTFOV1ZoT0dJekxXTXdabVl0TkRZNVpDMWhOV0kzTFRWbU16VmpPRGcwT0RkaU1pOWpNbkJoTG5OcFoyNWhkSFZ5WldwcGJuTjBZVzVqWlVsRWVDeDRiWEE2YVdsa09tTmpOamxtWVdZM0xXSTJPVE10TkdJMk55MDVNV1pqTFRFME1EbGhZVEZrWXpsbU9ISmpjbVZoZEdWa1gyRnpjMlZ5ZEdsdmJuT0RvbU4xY214NExYTmxiR1lqYW5WdFltWTlZekp3WVM1aGMzTmxjblJwYjI1ekwyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk0yUm9ZWE5vV0NBYXRpeGVCMDl4T1hHNUVMYmdiUG1pM1ZhRlBtRWN3UmZHZ3BjcWltUHVtYUpqZFhKc2VDcHpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1GamRHbHZibk11ZGpKa2FHRnphRmdnOEJnVWtGM2ZOb21KblRSaWRIZEhIMm5YNmNVUUlkbFdnS0g0aWUvYWsvaWlZM1Z5YkhncGMyVnNaaU5xZFcxaVpqMWpNbkJoTG1GemMyVnlkR2x2Ym5Ndll6SndZUzVvWVhOb0xtUmhkR0ZrYUdGemFGZ2dEK2E5T1UwMmJuVTJhSkUzdXRvTnNIUHJmSy9DMFgxNE4yM1dvSzFLWEhCMFkyeGhhVzFmWjJWdVpYSmhkRzl5WDJsdVptK2paRzVoYldWdlFXNTBhSEp2Y0dsaklFWnBiR1Z6WjNabGNuTnBiMjVsTVM0d0xqQnJjM0JsWTFabGNuTnBiMjVsTWk0MExqQUFBQkE0YW5WdFlnQUFBQ2hxZFcxa1l6Smpjd0FSQUJDQUFBQ3FBRGliY1FOak1uQmhMbk5wWjI1aGRIVnlaUUFBQUJBSVkySnZjdEtFV1FJU29nRW1HQ0ZaQWdvd2dnSUdNSUlCamFBREFnRUNBaFJBNWFBSzdzSTUwTDY0Zy9vR1FnVTlaMVVUQURBS0JnZ3Foa2pPUFFRREF6QkpNUmN3RlFZRFZRUUtFdzVCYm5Sb2NtOXdhV01zSUZCQ1F6RXVNQ3dHQTFVRUF4TWxRVzUwYUhKdmNHbGpJRU52Ym5SbGJuUWdRM0psWkdWdWRHbGhiSE1nVW05dmRDQkRRVEFlRncweU5qQTRNRGN4T0RRek5UWmFGdzB5T0RBNE1EWXhPVFF6TlRaYU1FUXhGekFWQmdOVkJBb1REa0Z1ZEdoeWIzQnBZeXdnVUVKRE1Ta3dKd1lEVlFRREV5QkJiblJvY205d2FXTWdRMnhoZFdSbElFTnZiblJsYm5RZ1UybG5ibWx1WnpCWk1CTUdCeXFHU000OUFnRUdDQ3FHU000OUF3RUhBMElBQkpoNkNtdkxVQmdGRk5VMHZVS2xPVnRFNmRqZDE3TDVTdXdYMExlbUZpc0JNM2RrZC8zY3lqeEZBM1FvNVM0NmZYMC9paFkwVlo3bWZiOUtGNzAzdDVPaldEQldNQTRHQTFVZER3RUIvd1FFQXdJSGdEQVZCZ05WSFNVRURqQU1CZ29yQmdFRUFZUG9YZ0lCTUF3R0ExVWRFd0VCL3dRQ01BQXdId1lEVlIwakJCZ3dGb0FVemxIaUJJRk9aRnNqK09QRXo1bytuTUhYWE1Jd0NnWUlLb1pJemowRUF3TURad0F3WkFJd01YTWRGSjRCZXRMTFZZN09SdUU5bm9xYmJBWk9abi9hQXJYeVR3RkFaZktyUHp4RjJ2UG9KTmYxK1VDZGcxWEdBakJ3WDF6ZDlXR3FZa3FtTDVTRnF3MVF5U2pyMXpKZnBKTTkrMXJkRHdTUExNT1BPakt1aVhqb1UvcFVVZUc5UndtaFkzQmhaRmtObmdBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFQWllRTjhHV3ZmVHhIalZOQWg0bUpRd0FaNmJiMzkzOEo3ZzJxQzF1SGh3bFF0UEpjNmFwYnpsVTlsME55RjZNa3JlZWp4dHdzSHZpSFZONUFSWUU5ZFNFSlk9PC9jMnBhOm1hbmlmZXN0PjwvbWV0YWRhdGE+PC9zdmc+Cg==" alt="VANTECH"><span class="sys">不具合対策ボード</span><span class="co">VANTECH株式会社</span></header>
+<div class="band"><div class="wrap">
+  <div class="ac" id="ac">
+    <label for="acq" class="small">症状・部位・車種を入れると、似た案件と解決事例、店舗での初動が出ます</label>
+    <input id="acq" type="search" autocomplete="off" placeholder="例:ハンドル、冷蔵庫、臭い、ZIL" role="combobox" aria-expanded="false" aria-controls="acl">
+    <ul id="acl" role="listbox" hidden></ul>
+  </div>
+  <div class="top">
+    <div>
+      <h1>不具合対策ボード</h1>
+      <p class="lead">fuguai@ に届いた報告を「対策案件」にまとめ、受付から再発確認までどこで止まっているかを、店舗・品質保証・開発・工場の誰が見ても分かるようにした試作です。</p>
+      <div class="note">表示はすべてダミーデータです(実在の報告・人物とは関係ありません)。基準日 2026/12/4。</div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <div class="flow" id="flow" role="group" aria-label="工程で絞り込み"></div>
+
+  <div class="tools">
+    <input id="q" type="search" placeholder="部位・車種・販売店で検索">
+    <select id="dept" aria-label="担当部署"><option value="">担当部署: すべて</option></select>
+    <select id="moodf" aria-label="お客様の状況"><option value="">お客様の状況: すべて</option></select>
+    <label><input type="checkbox" id="late"> 14日以上動きなしのみ</label>
+    <label><input type="checkbox" id="wait"> メーカー回答待ちのみ</label>
+    <label><input type="checkbox" id="orph"> 問い合わせ先が未定のみ</label>
+    <button class="btn" id="reset" type="button">絞り込み解除</button>
+  </div>
+
+  <div class="main">
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>案件</th><th>進み具合</th><th class="c-sh">担当</th><th>報告</th><th>最終更新</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table><div class="empty" id="empty" hidden>条件に合う案件はありません。</div></div>
+    <aside id="detail" aria-live="polite"></aside>
+  </div>
+
+  <section class="route" id="route">
+    <h2>迷ったときの問い合わせ先</h2>
+    <p class="small" style="margin:0 0 10px">部位ごとに最初に連絡する窓口と、メーカーへ問い合わせる担当を決めておく表です(部署の割り振りは例です)。ここにない部位や判断に迷う件は、品質保証が3日以内に窓口を決めます。</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>部位</th><th>最初の窓口</th><th>メーカーへの問い合わせ</th><th>窓口が決める期限</th></tr></thead><tbody id="routes"></tbody></table></div>
+  </section>
+</div></div>
+
+<footer class="vt-foot"><b>VANTECH株式会社</b> 社内用 不具合対策ボード(試作・ダミーデータ)</footer>
+<script>
+{
+const STAGES=[
+ {k:'受付',who:'店舗・サービス',c:'var(--s1)'},
+ {k:'原因調査',who:'品質保証・開発',c:'var(--s2)'},
+ {k:'対策',who:'開発・工場',c:'var(--s3)'},
+ {k:'再発確認',who:'品質保証',c:'var(--s4)'},
+ {k:'完了',who:'—',c:'var(--done)'}];
+const TODAY=new Date(2026,11,4);
+// ダミーデータ。報告は fuguai@ フォームの項目(管理番号・車種・販売店・不具合タイトル・行った対策)を案件単位に束ねた想定
+const D=[
+ {id:'Q-2025-014',t:'収納庫ロックハンドルのノブが出てこない',part:'外装・ロック',car:'ZIL/コルドバンクス',s:3,dept:'品質保証',rep:31,stores:'京都・愛知・北海道ほか6店',first:'2024-11-02',upd:'2026-11-20',
+  cause:'樹脂ハンドルが吸湿で膨らみ、走行振動の摩耗粉が溜まって固着',fix:'スリーブ内径を拡大した対策品へ切替(ロット25.09以降)',lot:'2025-05 生産分から',
+  next:'未対策品を積んだ車両の回収計画を決める',due:'2026-12-15',hist:[4,6,7,5,3,1,0,1,0,0,1,0],fixAt:6,
+  log:[[0,'2024-11-02','初回報告(京都店)'],[1,'2025-03-10','分解調査を開始'],[2,'2025-05-01','対策品の取付開始'],[3,'2026-11-04','解析報告:対策品は有効、再発なし']]},
+ {id:'Q-2026-031',t:'冷蔵庫が冷えない(エンジン停止時)',part:'電装・冷蔵庫',car:'ZIL',s:1,dept:'開発',rep:6,stores:'京都・横浜・山形',first:'2026-09-18',upd:'2026-11-08',
+  cause:'調査中(CPU基板の個体不良を疑う)',fix:'店舗でCPU交換して復旧',lot:'—',next:'交換品3台分を開発へ送付して解析',due:'2026-11-30',hist:[0,0,0,0,0,0,0,0,1,2,2,1],
+  log:[[0,'2026-09-18','初回報告(京都店)'],[1,'2026-10-02','開発が解析を受け付け']]},
+ {id:'Q-2026-033',t:'デカールのシワ・剥がれ',part:'外装・デカール',car:'ジルノーブル',s:2,dept:'工場',rep:5,stores:'京都・神奈川',first:'2026-08-21',upd:'2026-11-27',
+  cause:'貼付時の圧着不足(施工手順のばらつき)',fix:'圧着ローラー工程を追加、代品デカールを即日発送',lot:'2026-12 生産分から予定',next:'工場の作業手順書を改訂して店舗へ共有',due:'2026-12-10',hist:[0,0,0,0,0,0,1,1,2,0,1,0],
+  log:[[0,'2026-08-21','初回報告(京都店)'],[1,'2026-09-05','工場で施工状態を確認'],[2,'2026-11-27','工程追加を決定']]},
+ {id:'Q-2026-035',t:'リヤモニターが映らない',part:'電装・モニター',car:'コルドリーブス',s:0,dept:'品質保証',rep:2,stores:'埼玉',first:'2026-11-10',upd:'2026-11-10',
+  cause:'未着手',fix:'—',lot:'—',next:'品質保証が案件化して担当を決める',due:'2026-11-17',hist:[0,0,0,0,0,0,0,0,0,0,1,1],
+  log:[[0,'2026-11-10','初回報告(埼玉店)']]},
+ {id:'Q-2026-028',t:'ガス缶ホルダーから缶がすぐ落ちる',part:'室内・ガス',car:'ZIL',s:4,dept:'品質保証',rep:4,stores:'愛知・山形',first:'2025-09-12',upd:'2026-10-01',
+  cause:'ホルダー爪の寸法不足',fix:'爪形状を変更した部品へ切替',lot:'2025-12 生産分から',next:'—(6か月再発なしで完了)',due:'',hist:[2,1,1,0,0,0,0,0,0,0,0,0],fixAt:3,
+  log:[[0,'2025-09-12','初回報告(愛知店)'],[1,'2025-10-01','原因特定'],[2,'2025-12-01','対策部品へ切替'],[3,'2026-04-01','再発確認を開始'],[4,'2026-10-01','6か月再発なし、完了']]},
+ {id:'Q-2026-030',t:'バゲージドアのハンドル不調(再発)',part:'外装・ロック',car:'コルドバンクス',s:1,dept:'開発',rep:3,stores:'京都',first:'2026-07-04',upd:'2026-10-12',
+  cause:'調査中(Q-2025-014 と同じ部品か確認中)',fix:'店舗で部品交換',lot:'—',next:'Q-2025-014 と統合するか判断',due:'2026-11-05',hist:[0,0,0,0,0,0,1,0,1,1,0,0],
+  log:[[0,'2026-07-04','初回報告(京都店)'],[1,'2026-07-20','開発が受け付け']]},
+ {id:'Q-2026-034',t:'FFヒーターが途中で止まる',part:'電装・暖房',car:'ジルノーブル',s:2,dept:'開発',rep:7,stores:'北海道・山形・長野',first:'2026-10-03',upd:'2026-12-01',
+  cause:'吸気口の取付位置が低く、雪で塞がる',fix:'吸気延長キットを設定',lot:'2027-01 生産分から予定',next:'既納車向け延長キットの案内文を作る',due:'2026-12-12',hist:[0,0,0,0,0,0,0,0,0,3,3,1],
+  log:[[0,'2026-10-03','初回報告(北海道店)'],[1,'2026-10-20','現車確認'],[2,'2026-12-01','延長キットを決定']]},
+ {id:'Q-2026-032',t:'入口ステップの作動音が大きい',part:'外装・ステップ',car:'ZIL',s:3,dept:'品質保証',rep:3,stores:'神奈川・愛知',first:'2026-05-14',upd:'2026-09-30',
+  cause:'ギア部のグリス不足',fix:'出荷前点検でグリスアップを追加',lot:'2026-08 出荷分から',next:'対策後の報告ゼロを3か月確認',due:'2026-12-31',hist:[0,0,0,0,1,1,1,0,0,0,0,0],fixAt:7,
+  log:[[0,'2026-05-14','初回報告(神奈川店)'],[1,'2026-06-02','原因特定'],[2,'2026-08-01','出荷前点検に追加'],[3,'2026-09-30','再発確認を開始']]},
+ {id:'Q-2026-036',t:'給水タンクのキャップから水漏れ',part:'室内・給排水',car:'コルドリーブス',s:0,dept:'品質保証',rep:1,stores:'京都',first:'2026-11-29',upd:'2026-11-29',
+  cause:'未着手',fix:'店舗でパッキン交換',lot:'—',next:'類似報告がないか確認して案件化',due:'2026-12-06',hist:[0,0,0,0,0,0,0,0,0,0,0,1],
+  log:[[0,'2026-11-29','初回報告(京都店)']]}];
+// 追加項目: 重要度(A安全・走行/B機能/C外観・快適)、影響台数、費用、お客様連絡、メーカー回答待ち
+const EXTRA={
+ 'Q-2025-014':{sev:'B',units:'約190台(未対策品の可能性)',cost:'1か所 9,900円+工賃',cust:'交換済み 294台',maker:'部品メーカー(ロック)'},
+ 'Q-2026-031':{sev:'B',units:'2026年4〜8月生産 約60台',cost:'CPU 1枚 約18,000円',cust:'6件とも復旧・連絡済み',maker:'冷蔵庫メーカー',wait:{since:'2026-10-14',ask:'CPU不良の発生率と対策ロット',due:'2026-11-14',nudge:2}},
+ 'Q-2026-033':{sev:'C',units:'2026年生産 ジルノーブル 約40台',cost:'1件 5,100円+工賃5,000円',cust:'代品待ち 2件',maker:'デカール印刷会社'},
+ 'Q-2026-035':{sev:'B',units:'不明(調査前)',cost:'未定',cust:'未連絡 1件',maker:'モニターメーカー',orphan:{since:'2026-11-10',note:'後付けモニターのため、開発・品質保証・販売店のどこが見るか決まっていない'}},
+ 'Q-2026-028':{sev:'C',units:'約120台',cost:'1件 約2,000円',cust:'全件対応済み',maker:'自社部品'},
+ 'Q-2026-030':{sev:'B',units:'調査中',cost:'1か所 9,900円+工賃',cust:'連絡済み',maker:'部品メーカー(ロック)',wait:{since:'2026-09-02',ask:'旧品と対策品の見分け方',due:'2026-09-30',nudge:3}},
+ 'Q-2026-034':{sev:'A',units:'寒冷地納車 約35台',cost:'キット 約12,000円',cust:'冬前に案内が必要',maker:'ヒーターメーカー'},
+ 'Q-2026-032':{sev:'C',units:'約80台',cost:'点検1台 約10分',cust:'全件対応済み',maker:'ステップメーカー'},
+ 'Q-2026-036':{sev:'B',units:'1台',cost:'パッキン 約500円',cust:'連絡済み',maker:'タンクメーカー',wait:{since:'2026-12-01',ask:'パッキン材質の変更有無',due:'2026-12-15',nudge:0}}};
+D.forEach(r=>Object.assign(r,EXTRA[r.id]||{}));
+D.push({id:'Q-2026-037',t:'シンク排水口からの臭い',part:'室内・給排水',car:'コルドリーブス',s:0,dept:'未定',rep:3,stores:'神奈川・埼玉・愛知',first:'2026-10-22',upd:'2026-11-02',
+ cause:'未着手',fix:'店舗で排水ホースを清掃',lot:'—',next:'問い合わせ先を決める(工場の配管か、部品メーカーか)',due:'2026-11-05',hist:[0,0,0,0,0,0,0,0,0,1,2,0],
+ log:[[0,'2026-10-22','初回報告(神奈川店)']],sev:'C',units:'不明',cost:'清掃のみ',cust:'連絡済み',maker:'未確認',
+ orphan:{since:'2026-10-22',note:'配管の施工か排水トラップの部品か切り分けできず、誰に聞けばよいか分からない'}});
+// 解決済みの事例(ダミー)。「完了」の箱を押すと一覧で見られ、各案件の詳細には似た解決事例が出る
+const done=(id,t,part,car,rep,first,upd,cause,fix,tip,dept)=>({id,t,part,car,s:4,dept,rep,stores:'複数店',first,upd,cause,fix,lot:'適用済み',next:'—',due:'',hist:Array(12).fill(0),tip,sev:'C',units:'—',cost:'—',cust:'全件対応済み',maker:'—',
+ log:[[0,first,'初回報告'],[4,upd,'再発なしを確認して完了']]});
+D.push(
+ done('Q-2023-041','収納庫ハンドルが回らない(旧型)','外装・ロック','コルドバンクス',12,'2023-02-10','2023-11-30','ロック内部のスプリング折れ','強化スプリング品へ切替','鍵穴に潤滑剤を入れて作動確認。回らなければ部品番号を控えて品質保証へ','品質保証'),
+ done('Q-2024-008','冷蔵庫がガス・バッテリー切替で止まる','電装・冷蔵庫','ZIL',9,'2024-03-05','2024-09-20','切替リレーの容量不足','リレーを上位品へ変更、既納車は無償交換','電圧(12V)を測り、エンジン始動中と停止中の両方で冷え方を記録','開発'),
+ done('Q-2024-019','デカールの端が浮く','外装・デカール','ジルノーブル',7,'2024-06-12','2024-12-18','端部の脱脂不足','貼付前の脱脂工程を追加','浮きの範囲を写真で記録。代品は山形工場へ型番を連絡','工場'),
+ done('Q-2025-006','グレータンク排水口から臭い','室内・給排水','ZIL',5,'2025-01-20','2025-07-15','排水トラップの水封切れ','トラップ付き排水口へ変更','トラップに水が溜まっているか確認し、ホースの勾配を見る','品質保証'),
+ done('Q-2025-022','FFヒーターの着火不良(寒冷地)','電装・暖房','コルドリーブス',4,'2025-12-02','2026-03-30','燃料ポンプの凍結','燃料ラインに保温材を追加','エラーコードを控え、燃料残量と外気温を記録','開発'),
+ done('Q-2025-030','バックモニターの映像が乱れる','電装・モニター','ZIL',6,'2025-04-08','2025-10-02','配線コネクタの接触不良','防水コネクタへ変更','コネクタの差し直しで直るか確認し、直れば写真を添えて報告','開発'));
+// 初動(お客様対応)。c=一次連絡までの時間(h, null=未連絡) rec=状況記録 tmp=応急処置・代替 nx=次回連絡の約束日 rt=窓口へ連絡 mood=お客様の様子
+const FA={
+ 'Q-2025-014':{c:3,rec:1,tmp:1,nx:'2026-12-10',rt:1,mood:'落ち着いている'},
+ 'Q-2026-031':{c:2,rec:1,tmp:1,nx:'2026-11-28',rt:1,mood:'不満あり'},
+ 'Q-2026-033':{c:20,rec:1,tmp:0,nx:'2026-12-08',rt:1,mood:'落ち着いている'},
+ 'Q-2026-035':{c:null,rec:1,tmp:0,nx:'',rt:0,mood:'不明'},
+ 'Q-2026-030':{c:30,rec:1,tmp:1,nx:'2026-11-20',rt:1,mood:'強い不満'},
+ 'Q-2026-034':{c:1,rec:1,tmp:1,nx:'2026-12-07',rt:1,mood:'不満あり'},
+ 'Q-2026-032':{c:5,rec:1,tmp:1,nx:'2026-12-20',rt:1,mood:'落ち着いている'},
+ 'Q-2026-036':{c:4,rec:1,tmp:1,nx:'2026-12-05',rt:1,mood:'落ち着いている'},
+ 'Q-2026-037':{c:48,rec:0,tmp:0,nx:'',rt:0,mood:'不満あり'}};
+D.forEach(r=>{r.fa=FA[r.id]||{c:2,rec:1,tmp:1,nx:'',rt:1,mood:'解決・納得',closed:1}});
+const MOODS=['落ち着いている','不安がある','不満あり','強い不満','連絡がつかない','解決・納得','不明'];
+const MOOD_RED=['強い不満','連絡がつかない'];
+// お客様への質問(聞き取り項目)。共通の質問+部位ごとの質問。答えは選択肢から選ぶ
+const QCOMMON=[
+ ['いつから起きていますか','今日','数日前から','1週間以上前から','納車時から'],
+ ['どのくらいの頻度ですか','毎回','ときどき','1回だけ'],
+ ['車はいま使えますか','普通に使える','一部使えない','使えない(旅行中など)'],
+ ['写真や動画を送ってもらえますか','送ってもらった','後で送ってもらう','難しい']];
+const QPART={
+ 'ロック':[['どの場所ですか','収納庫','バゲージドア','マルチルーム','複数か所'],['鍵は回りますか','回る','固い','回らない'],['ノブは出てきますか','出る','出にくい','出ない']],
+ '冷蔵庫':[['どの電源で使っていますか','12V(走行中)','AC100V','ガス','分からない'],['冷えないのはいつですか','エンジン停止中','走行中も','いつも'],['ダイヤルの位置は','MAX','中くらい','分からない']],
+ 'デカール':[['どんな状態ですか','シワ','端の浮き','剥がれ','色あせ'],['場所はどこですか','側面','後面','前面']],
+ 'モニター':[['映り方は','真っ暗','映像が乱れる','ときどき消える'],['バックギアに入れたときですか','はい','いいえ','いつも']],
+ '暖房':[['止まるのはいつですか','つけてすぐ','しばらくしてから','夜間'],['エラー表示は出ますか','出る(番号を控えた)','出る(番号は不明)','出ない'],['外気温は','0℃以上','0〜-10℃','-10℃以下']],
+ '給排水':[['どんな症状ですか','臭い','水漏れ','水が出ない'],['いつ気になりますか','走行後','停車中ずっと','水を使ったとき'],['タンクの残量は','空','半分くらい','満タン']],
+ 'ステップ':[['どんな症状ですか','音が大きい','途中で止まる','出ない・戻らない']],
+ 'ガス':[['どんな症状ですか','缶が落ちる','ガスが出ない','臭いがする']]};
+const questions=r=>{const k=Object.keys(QPART).find(k=>r.part.includes(k)||r.t.includes(k));return [...QCOMMON,...(k?QPART[k]:[])]};
+const ANS={'Q-2025-014':{0:'数日前から',1:'毎回',2:'一部使えない',3:'送ってもらった',4:'収納庫',5:'回る',6:'出ない'},
+ 'Q-2026-031':{0:'1週間以上前から',1:'ときどき',2:'一部使えない',3:'後で送ってもらう',4:'12V(走行中)',5:'エンジン停止中'},
+ 'Q-2026-037':{0:'数日前から'},'Q-2026-034':{0:'今日',1:'毎回',2:'使えない(旅行中など)',4:'しばらくしてから',5:'出る(番号を控えた)',6:'-10℃以下'}};
+D.forEach(r=>{r.ans=ANS[r.id]||{}});
+const qN=r=>Object.values(r.ans).filter(Boolean).length;
+const FA_ITEMS=[['c','お客様へ一次連絡(24時間以内)'],['rec','状況を記録(管理番号・写真・症状)'],['tmp','応急処置・代わりの手段を案内'],['nx','次に連絡する日をお客様と約束'],['rt','似た事例を確認し窓口へ連絡']];
+const faOk=(r,k)=>k==='c'?r.fa.c!=null&&r.fa.c<=24:k==='nx'?!!r.fa.nx&&(r.s===4||pd(r.fa.nx)>=TODAY):!!r.fa[k];
+const faN=r=>FA_ITEMS.filter(([k])=>faOk(r,k)).length;
+const faMiss=r=>r.s<4&&faN(r)<5;
+const nxLate=r=>r.s<4&&(!r.fa.nx||pd(r.fa.nx)<TODAY);
+const KW=['ハンドル','ロック','冷蔵庫','デカール','排水','臭い','モニター','ヒーター','水漏れ','ステップ','ガス'];
+function similar(r){
+  const top=r.part.split('・')[0];
+  return D.filter(x=>x.s===4&&x.id!==r.id).map(x=>{let sc=0;if(x.part===r.part)sc+=2;else if(x.part.split('・')[0]===top)sc+=1;if(KW.some(k=>r.t.includes(k)&&x.t.includes(k)))sc+=2;return [sc,x]})
+   .filter(([sc])=>sc>=2).sort((a,b)=>b[0]-a[0]).slice(0,3).map(([,x])=>x);
+}
+// 問い合わせ先の早見表(例)
+const ROUTES=[['外装・ロック、ドア','品質保証','品質保証(部品メーカー担当)','3日'],['電装(冷蔵庫・モニター・ヒーター)','開発(電装)','開発(電装)','3日'],['外装・デカール、塗装','工場(仕上げ)','工場','3日'],['室内・給排水、ガス','品質保証','品質保証','3日'],['家具・内装','工場(家具)','工場','3日'],['分からないとき','品質保証','品質保証が振り分け','3日']];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const ago=s=>Math.round((TODAY-pd(s))/864e5);
+const md=s=>s?s.slice(5).replace('-','/'):'';
+const isLate=r=>r.s<4&&ago(r.upd)>=14;
+const isWait=r=>r.s<4&&!!r.wait;
+const isOrph=r=>r.s<4&&!!r.orphan;
+const stuck=r=>isLate(r)||isWait(r)||isOrph(r);
+const SEV={A:'A 安全・走行',B:'B 機能',C:'C 外観・快適'};
+const st={stage:-1,q:'',dept:'',late:false,wait:false,orph:false,sel:D[0].id};
+st.mood='';MOODS.forEach(m=>$('#moodf').insertAdjacentHTML('beforeend',`<option>${m}</option>`));
+$('#routes').innerHTML=ROUTES.map(r=>`<tr><td data-l="部位" class="ttl">${esc(r[0])}</td><td data-l="最初の窓口">${esc(r[1])}</td><td data-l="メーカーへ">${esc(r[2])}</td><td data-l="期限">${esc(r[3])}以内</td></tr>`).join('');
+[...new Set(D.map(r=>r.dept))].forEach(d=>$('#dept').insertAdjacentHTML('beforeend',`<option>${esc(d)}</option>`));
+function kpis(){
+  const open=D.filter(r=>r.s<4),late=open.filter(isLate),over=open.filter(r=>r.due&&pd(r.due)<TODAY),rep=D.reduce((a,r)=>a+r.rep,0);
+  const wt=open.filter(isWait),avg=wt.length?Math.round(wt.reduce((a,r)=>a+ago(r.wait.since),0)/wt.length):0;
+  $('#kpis').innerHTML=[[open.length,'対応中の案件'],[open.filter(faMiss).length,'初動が終わっていない','alert'],[open.filter(nxLate).length,'お客様への次の連絡が過ぎている','alert'],[late.length,'14日以上 動きなし','alert'],[wt.length,`メーカー回答待ち(平均${avg}日)`,'amber'],[open.filter(isOrph).length,'問い合わせ先が未定','violet'],[over.length,'期限切れの次の一手','alert'],[rep,'束ねた報告メール']]
+   .map(([n,l,a])=>`<div class="kpi${a&&n?' '+a:''}"><b>${n}</b><span>${l}</span></div>`).join('');
+}
+function flow(){
+  const max=Math.max(...STAGES.map((_,i)=>D.filter(r=>r.s===i).length));
+  $('#flow').innerHTML=STAGES.map((g,i)=>{const n=D.filter(r=>r.s===i),l=n.filter(stuck).length;
+   return `<button class="stage" type="button" data-i="${i}" aria-pressed="${st.stage===i}"><span class="nm">${i+1}. ${g.k}</span><span class="ct">${n.length}</span><span class="bar" style="background:${g.c};width:${Math.max(8,n.length/max*100)}%"></span><span class="who">${g.who}</span><span class="stuck">${l?`停滞 ${l}件`:''}</span></button>`}).join('');
+}
+function lamps(r){return `<div class="lamps" aria-label="${STAGES[r.s].k}">${STAGES.map((g,i)=>`<span class="lamp" style="${i<=r.s?`background:${r.s===4?'var(--done)':g.c}`:''}"></span>`).join('')}</div>`}
+function rows(){
+  const q=st.q.trim();
+  const list=D.filter(r=>(st.stage<0||r.s===st.stage)&&(!st.dept||r.dept===st.dept)&&(!st.late||isLate(r))&&(!st.wait||isWait(r))&&(!st.orph||isOrph(r))&&(!st.mood||r.fa.mood===st.mood)&&(!q||[r.t,r.part,r.car,r.stores,r.id,r.maker||''].join(' ').includes(q)))
+   .sort((a,b)=>(stuck(b)-stuck(a))||(isOrph(b)-isOrph(a))||(a.sev||'C').localeCompare(b.sev||'C')||(a.s-b.s)||ago(b.upd)-ago(a.upd));
+  $('#rows').innerHTML=list.map(r=>{const d=ago(r.upd),lt=isLate(r);
+   return `<tr data-id="${esc(r.id)}" class="${r.id===st.sel?'sel':''}" tabindex="0">
+   <td class="c-ttl"><div class="id">${r.sev?`<span class="sev ${r.sev}">${r.sev}</span> `:''}${esc(r.id)} ・ ${esc(r.part)}</div><div class="ttl">${esc(r.t)}</div><div class="small">${esc(r.car)} / ${esc(r.stores)}</div></td>
+   <td>${lamps(r)}<div class="st" style="color:${r.s===4?'var(--done)':'inherit'}">${STAGES[r.s].k}</div>${r.s<4?`<span class="tag ${faMiss(r)?'red':''}">初動 ${faN(r)}/5</span> <span class="tag ${MOOD_RED.includes(r.fa.mood)?'red':''}">${esc(r.fa.mood)}</span>`:''}</td>
+   <td class="c-sh"><span class="tag">${esc(r.dept)}</span></td>
+   <td class="days">${r.rep}件</td>
+   <td class="days ${lt?'late':''}">${md(r.upd)}<br><span class="small" style="color:inherit">${d}日前</span>${lt?' <span class="tag red">停滞</span>':''}${isWait(r)?` <span class="tag wait">メーカー待ち ${ago(r.wait.since)}日</span>`:''}${isOrph(r)?` <span class="tag orphan">問い合わせ先 未定</span>`:''}</td></tr>`}).join('');
+  $('#empty').hidden=list.length>0;
+}
+function detail(){
+  const r=D.find(x=>x.id===st.sel);if(!r){$('#detail').innerHTML='';return}
+  const over=r.s<4&&r.due&&pd(r.due)<TODAY,mx=Math.max(1,...r.hist);
+  const months=['1','2','3','4','5','6','7','8','9','10','11','12'];
+  const fa=r.s<4?`<div class="fa"><div class="moodrow"><label for="mood">お客様の状況</label><select id="mood" class="${MOOD_RED.includes(r.fa.mood)?'red':''}">${MOODS.map(m=>`<option${m===r.fa.mood?' selected':''}>${m}</option>`).join('')}</select></div><div class="simh">初動 ${faN(r)}/5</div><ul>${FA_ITEMS.map(([k,l])=>{const ok=faOk(r,k);let note='';
+    if(k==='c')note=r.fa.c==null?'未連絡':`${r.fa.c}時間後`;if(k==='nx')note=r.fa.nx?`${md(r.fa.nx)}${pd(r.fa.nx)<TODAY?' 過ぎています':''}`:'未定';
+    return `<li class="${ok&&!(k==='nx'&&nxLate(r))?'ok':'ng'}"><span>${l}</span><span class="small">${esc(note)}</span></li>`}).join('')}</ul></div>`:'';
+  const qs=questions(r);
+  const qa=r.s<4?`<details class="qa" ${qN(r)<qs.length?'open':''}><summary>お客様への質問 ${qN(r)}/${qs.length}</summary>${qs.map(([q,...opts],i)=>`<label class="qrow"><span>${esc(q)}</span><select data-q="${i}" class="${r.ans[i]?'':'empty'}"><option value="">未確認</option>${opts.map(o=>`<option${r.ans[i]===o?' selected':''}>${esc(o)}</option>`).join('')}</select></label>`).join('')}</details>`:'';
+  $('#detail').innerHTML=`<div class="id">${esc(r.id)}</div><h2>${esc(r.t)}</h2>${fa}${qa}
+  <div class="next">次の一手(${esc(r.dept)}):${esc(r.next)}${r.due?`<br>期限 ${md(r.due)}${over?' <b>期限切れ</b>':''}`:''}</div>
+  ${isOrph(r)?`<div class="orphanbox"><b>問い合わせ先が決まっていません(${ago(r.orphan.since)}日)</b><br>${esc(r.orphan.note)}<br>早見表では「${esc((ROUTES.find(x=>x[0].includes(r.part.split('・')[1]))||ROUTES[ROUTES.length-1])[1])}」が窓口です。<a href="#route">早見表を見る</a></div>`:''}
+  ${isWait(r)?`<div class="waitbox"><b>${esc(r.maker)}の回答待ち ${ago(r.wait.since)}日目</b><br>問い合わせ:${esc(r.wait.ask)}<br>回答期限 ${md(r.wait.due)}${pd(r.wait.due)<TODAY?' <b>期限切れ</b>':''} ・ 催促 ${r.wait.nudge}回</div>`:''}
+  <dl><dt>状況</dt><dd>${lamps(r)} ${STAGES[r.s].k}</dd>${r.sev?`<dt>重要度</dt><dd><span class="sev ${r.sev}">${SEV[r.sev]}</span></dd>`:''}<dt>報告</dt><dd>${r.rep}件(初回 ${esc(r.first.replace(/-/g,'/'))})</dd><dt>車種</dt><dd>${esc(r.car)}</dd><dt>販売店</dt><dd>${esc(r.stores)}</dd>
+  <dt>原因</dt><dd>${esc(r.cause)}</dd><dt>対策</dt><dd>${esc(r.fix)}</dd><dt>適用</dt><dd>${esc(r.lot)}</dd>${r.tip?`<dt>店舗の初動</dt><dd>${esc(r.tip)}</dd>`:''}${r.units?`<dt>影響台数</dt><dd>${esc(r.units)}</dd><dt>費用</dt><dd>${esc(r.cost)}</dd><dt>お客様</dt><dd>${esc(r.cust)}</dd><dt>メーカー</dt><dd>${esc(r.maker)}</dd>`:''}</dl>
+  ${(()=>{const sm=similar(r);return `<div class="sim"><div class="simh">解決済みの似た事例 ${sm.length}件</div>${sm.length?sm.map(x=>`<button type="button" class="simc" data-go="${esc(x.id)}"><span class="id">${esc(x.id)} ・ ${esc(x.part)} ・ ${ago(x.first)-ago(x.upd)}日で解決</span><span class="ttl">${esc(x.t)}</span><span>原因:${esc(x.cause)}</span><span>効いた対策:${esc(x.fix)}</span>${x.tip?`<span class="tip">店舗での初動:${esc(x.tip)}</span>`:''}</button>`).join(''):'<div class="small">似た解決事例はまだありません。</div>'}</div>`})()}
+  <div class="small">直近12か月の報告件数${r.fixAt!=null?'(緑は対策適用後)':''}</div>
+  <div class="recur">${r.hist.map((v,i)=>`<i class="${r.fixAt!=null&&i>=r.fixAt?'after':''}" style="height:${v?Math.max(8,v/mx*100):2}%" title="${months[i]}か月目 ${v}件"></i>`).join('')}</div>
+  <div class="small" style="margin-bottom:14px">${r.fixAt!=null?`対策後の報告 ${r.hist.slice(r.fixAt).reduce((a,b)=>a+b,0)}件`:'対策前のため再発判定なし'}</div>
+  <ol class="tl">${r.log.map(([s,d,h])=>`<li style="--c:${STAGES[s].c}"><div class="h">${STAGES[s].k}</div><div>${esc(h)}</div><div class="d">${esc(d.replace(/-/g,'/'))}</div></li>`).join('')}
+  ${r.s<4?`<li><div class="h" style="color:var(--sub)">${STAGES[r.s+1].k}(未)</div><div class="d">${STAGES[r.s+1].who}</div></li>`:''}</ol>`;
+}
+function render(){kpis();flow();rows();detail()}
+$('#flow').addEventListener('click',e=>{const b=e.target.closest('.stage');if(!b)return;const i=+b.dataset.i;st.stage=st.stage===i?-1:i;render()});
+$('#rows').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;st.sel=tr.dataset.id;rows();detail();if(innerWidth<900)$('#detail').scrollIntoView({behavior:'smooth'})});
+$('#rows').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr');if(tr){st.sel=tr.dataset.id;rows();detail()}}});
+$('#detail').addEventListener('change',e=>{if(e.target.dataset.q!=null){const r=D.find(x=>x.id===st.sel);r.ans[e.target.dataset.q]=e.target.value;detail();return}if(e.target.id!=='mood')return;const r=D.find(x=>x.id===st.sel);r.fa.mood=e.target.value;rows();detail()});
+$('#moodf').addEventListener('change',e=>{st.mood=e.target.value;rows()});
+$('#detail').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;st.sel=b.dataset.go;if(st.stage>=0&&st.stage!==4)st.stage=-1;render();$('#detail').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#q').addEventListener('input',e=>{st.q=e.target.value;rows()});
+$('#dept').addEventListener('change',e=>{st.dept=e.target.value;rows()});
+$('#late').addEventListener('change',e=>{st.late=e.target.checked;rows()});
+$('#wait').addEventListener('change',e=>{st.wait=e.target.checked;rows()});
+$('#orph').addEventListener('change',e=>{st.orph=e.target.checked;rows()});
+$('#reset').addEventListener('click',()=>{Object.assign(st,{stage:-1,q:'',dept:'',mood:'',late:false,wait:false,orph:false});$('#q').value='';$('#dept').value='';$('#moodf').value='';['late','wait','orph'].forEach(k=>$('#'+k).checked=false);render()});
+// 一番上の検索(入力に合わせて候補を出す)
+const acq=$('#acq'),acl=$('#acl');let acItems=[],acIdx=-1;
+const hay=r=>[r.t,r.part,r.car,r.stores,r.id,r.maker||'',r.cause,r.fix,r.tip||''].join(' ');
+function acRender(){
+  const v=acq.value.trim();if(!v){acl.hidden=true;acq.setAttribute('aria-expanded','false');return}
+  const words=v.split(/\s+/);const hit=D.filter(r=>words.every(w=>hay(r).toLowerCase().includes(w.toLowerCase())));
+  const open=hit.filter(r=>r.s<4),solved=hit.filter(r=>r.s===4);acItems=[...solved.slice(0,4),...open.slice(0,5)];acIdx=-1;
+  const li=(r,i)=>`<li role="option" id="aco${i}" data-i="${i}" aria-selected="false"><span class="id">${esc(r.id)} ・ ${esc(r.part)} ・ ${STAGES[r.s].k}${r.s===4?` ・ ${ago(r.first)-ago(r.upd)}日で解決`:''}</span><span class="ttl">${esc(r.t)}</span>${r.s===4?`<span class="tip">効いた対策:${esc(r.fix)}${r.tip?` / 店舗の初動:${esc(r.tip)}`:''}</span>`:`<span class="tip">次の一手:${esc(r.next)}</span>`}</li>`;
+  acl.innerHTML=acItems.length?(solved.length?`<li class="grp">解決済みの事例 ${solved.length}件</li>`:'')+solved.slice(0,4).map((r,i)=>li(r,i)).join('')+(open.length?`<li class="grp">対応中の案件 ${open.length}件</li>`:'')+open.slice(0,5).map((r,i)=>li(r,i+Math.min(4,solved.length))).join(''):'<li class="grp">該当なし。早見表の窓口へ相談してください。</li>';
+  acl.hidden=false;acq.setAttribute('aria-expanded','true');
+}
+function acPick(i){const r=acItems[i];if(!r)return;st.sel=r.id;st.stage=-1;acl.hidden=true;acq.setAttribute('aria-expanded','false');render();$('#detail').scrollIntoView({behavior:'smooth',block:'start'})}
+acq.addEventListener('input',acRender);acq.addEventListener('focus',acRender);
+acq.addEventListener('keydown',e=>{const n=acItems.length;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!n)return;acIdx=(acIdx+(e.key==='ArrowDown'?1:-1)+n)%n;acl.querySelectorAll('[role=option]').forEach(o=>o.setAttribute('aria-selected',+o.dataset.i===acIdx));acq.setAttribute('aria-activedescendant','aco'+acIdx)}
+ else if(e.key==='Enter'){e.preventDefault();acPick(acIdx<0?0:acIdx)}else if(e.key==='Escape'){acl.hidden=true}});
+acl.addEventListener('mousedown',e=>{const o=e.target.closest('[role=option]');if(o){e.preventDefault();acPick(+o.dataset.i)}});
+acq.addEventListener('blur',()=>setTimeout(()=>{acl.hidden=true},150));
+render();
+}
+</script>
+
+</body></html>
